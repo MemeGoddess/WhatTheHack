@@ -135,6 +135,62 @@ public class IssueRegressionTests
     }
 
     [Test]
+    public void DownedMechAlreadyOnPlatformKeepsRestJob()
+    {
+        var map = Find.CurrentMap;
+        var platform = (Building_MechanoidPlatform)GenSpawn.Spawn(
+            WTH_DefOf.WTH_MechanoidPlatform,
+            map.Center + new IntVec3(10, 0, 0),
+            map);
+        platform.powerComp.PowerOn = true;
+        var mech = PawnKindDefOf.Mech_Scyther.AsBuilder()
+            .WithHack()
+            .WithPostSpawn((pawn, _) => HealthUtility.DamageUntilDowned(pawn))
+            .WithLocation(platform.InteractionCell)
+            .Spawn();
+        cleanup.AddRange([platform, mech]);
+
+        mech.ownership.ClaimBedIfNonMedical(platform);
+
+        var job = GetMechRestJob(mech);
+
+        Expect.IsTrue(mech.Downed, "The regression setup must leave the mech downed.");
+        Expect.IsTrue(job != null && job.def == WTH_DefOf.WTH_Mechanoid_Rest &&
+                      job.GetTarget(TargetIndex.A).Thing == platform,
+            "A downed mech already on its assigned platform should keep the platform rest job until it recovers.");
+    }
+
+    [Test]
+    public void DownedMechAwayFromPlatformIsNotSentToOne()
+    {
+        var map = Find.CurrentMap;
+        var platform = (Building_MechanoidPlatform)GenSpawn.Spawn(
+            WTH_DefOf.WTH_MechanoidPlatform,
+            map.Center + new IntVec3(10, 0, 0),
+            map);
+        var mech = PawnKindDefOf.Mech_Scyther.AsBuilder()
+            .WithHack()
+            .WithPostSpawn((pawn, _) => HealthUtility.DamageUntilDowned(pawn))
+            .WithLocation(map.Center)
+            .Spawn();
+        cleanup.AddRange([platform, mech]);
+
+        var job = GetMechRestJob(mech);
+
+        Expect.IsTrue(mech.Downed, "The regression setup must leave the mech downed.");
+        Expect.IsTrue(job == null,
+            "A downed mech must not be assigned a platform job that requires it to move.");
+    }
+
+    private static Job? GetMechRestJob(Pawn mech)
+    {
+        var jobGiverType = AccessTools.TypeByName("WhatTheHack.Jobs.JobGiver_Mechanoid_Rest")!;
+        var jobGiver = Activator.CreateInstance(jobGiverType, nonPublic: true)!;
+        var tryGiveJob = AccessTools.Method(jobGiverType, "TryGiveJob")!;
+        return (Job?)tryGiveJob.Invoke(jobGiver, [mech]);
+    }
+
+    [Test]
     public void HiveTempleRectangleCandidatesAreLocalToEachGeneration()
     {
         var possibleRectsField = AccessTools.Field(typeof(GenStep_HiveTemple), "possibleRects");

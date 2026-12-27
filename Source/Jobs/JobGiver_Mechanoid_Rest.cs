@@ -1,6 +1,7 @@
 ﻿using RimWorld;
 using Verse;
 using Verse.AI;
+using WhatTheHack.Buildings;
 
 namespace WhatTheHack.Jobs;
 
@@ -23,8 +24,17 @@ internal class JobGiver_Mechanoid_Rest : ThinkNode_JobGiver
         }
         else if(pawn.Map != null)
         {
-            var closestAvailablePlatform = Utilities.GetAvailableMechanoidPlatform(pawn, pawn);
-            if (!pawn.Downed && closestAvailablePlatform != null && pawn.CanReserve(closestAvailablePlatform))
+            var ownedPlatform = pawn.ownership.OwnedBed as Building_BaseMechanoidPlatform;
+            var downedOnOwnedPlatform = pawn.Downed && ownedPlatform != null &&
+                                        pawn.Position == ownedPlatform.GetSleepingSlotPos(
+                                            Building_BaseMechanoidPlatform.SLOTINDEX);
+            var closestAvailablePlatform = downedOnOwnedPlatform ? ownedPlatform : null;
+            if (!pawn.Downed)
+            {
+                closestAvailablePlatform = Utilities.GetAvailableMechanoidPlatform(pawn, pawn);
+            }
+
+            if (closestAvailablePlatform != null && pawn.CanReserve(closestAvailablePlatform))
             {
                 if (pawn.CurJob != null)
                 {

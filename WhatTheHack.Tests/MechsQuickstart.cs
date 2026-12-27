@@ -47,11 +47,21 @@ public class MechsQuickstart
         var table = (Building_HackingTable)GenSpawn.Spawn(WTH_DefOf.WTH_HackingTable, workshopCenter, map);
         table.SetFaction(Faction.OfPlayer);
 
+        var platformDef = WTH_DefOf.WTH_MechanoidPlatform;
         for (var i = 1; i < 10; i++)
         {
             {
-                var platform = (Building_MechanoidPlatform)GenSpawn.Spawn(WTH_DefOf.WTH_MechanoidPlatform,
-                    workshopCenter - new IntVec3(1 + 3 * i, 0, 0), map);
+                Building_MechanoidPlatform platform;
+                if (platformDef.MadeFromStuff)
+                {
+                    platform = (Building_MechanoidPlatform)ThingMaker.MakeThing(platformDef, GenStuff.DefaultStuffFor(platformDef));
+                    GenSpawn.Spawn(platform, workshopCenter - new IntVec3(1 + 3 * i, 0, 0), map);
+                }
+                else
+                {
+                    platform = (Building_MechanoidPlatform)GenSpawn.Spawn(WTH_DefOf.WTH_MechanoidPlatform,
+                        workshopCenter - new IntVec3(1 + 3 * i, 0, 0), map);
+                }
                 var platformComp = platform.TryGetComp<CompRefuelable>();
                 platformComp.Refuel(platformComp.Props.fuelCapacity);
                 platform.SetFaction(Faction.OfPlayer);
@@ -59,7 +69,17 @@ public class MechsQuickstart
                 _cleanup.Add(platform);
             }
             {
-                var platform = (Building_MechanoidPlatform)GenSpawn.Spawn(WTH_DefOf.WTH_MechanoidPlatform, workshopCenter - new IntVec3(1 + 3 * i, 0, 4), map);
+                Building_MechanoidPlatform platform;
+                if (platformDef.MadeFromStuff)
+                {
+                    platform = (Building_MechanoidPlatform)ThingMaker.MakeThing(platformDef, GenStuff.DefaultStuffFor(platformDef));
+                    GenSpawn.Spawn(platform, workshopCenter - new IntVec3(1 + 3 * i, 0, 4), map);
+                }
+                else
+                {
+                    platform = (Building_MechanoidPlatform)GenSpawn.Spawn(WTH_DefOf.WTH_MechanoidPlatform,
+                        workshopCenter - new IntVec3(1 + 3 * i, 0, 4), map);
+                }
                 var platformComp = platform.TryGetComp<CompRefuelable>();
                 platformComp.Refuel(platformComp.Props.fuelCapacity);
                 platform.SetFaction(Faction.OfPlayer);
@@ -94,8 +114,9 @@ public class MechsQuickstart
 
         yield return new WaitUntilTimeout(() => table.AnyOccupants);
         yield return new WaitTicks(10);
-        var job = JobMaker.MakeJob(WTH_DefOf.WTH_HackMechanoidJob, mech, null, table);
-        worker.jobs.TryTakeOrderedJob(job);
+
+        // var job = ((WorkGiver_DoBill)mech.GetWorkgiver().Worker).JobOnThing(worker, table, true);
+        // worker.jobs.StartJob(job, JobCondition.InterruptForced);
         
         // Fight
         yield return new WaitUntil(() => !mech.health.Downed && mech.health.summaryHealth.SummaryHealthPercent >= 1 && !mech.ShouldRecharge());

@@ -16,33 +16,16 @@ namespace WhatTheHack
         public override bool RequiresManipulation => true;
         public override bool MechanoidCanDo => false;
 
-        public override bool TargetPawnValid(Pawn targetPawn, FloatMenuContext context)
-        {
-            if (!base.TargetPawnValid(targetPawn, context))
-                return false;
-
-            if (!targetPawn.IsMechanoid())
-                return false;
-
-            // must be on a hacking table
-            if (!targetPawn.OnHackingTable())
-                return false;
-
-            var table = targetPawn.CurrentBed() as Building_HackingTable;
-            return table != null && table.GetCurOccupant(Building_HackingTable.SLOTINDEX) == targetPawn;
-        }
+        public override bool TargetPawnValid(Pawn targetPawn, FloatMenuContext context) => 
+            base.TargetPawnValid(targetPawn, context) && targetPawn.IsMechanoid();
 
         public override IEnumerable<FloatMenuOption> GetOptionsFor(Pawn clickedPawn, FloatMenuContext context)
         {
             if (!TargetPawnValid(clickedPawn, context))
                 yield break;
 
-            Pawn actingPawn = context.FirstSelectedPawn;
+            var actingPawn = context.FirstSelectedPawn;
             if (actingPawn == null)
-                yield break;
-
-            var table = clickedPawn.CurrentBed() as Building_HackingTable;
-            if (table == null)
                 yield break;
 
             // collect any current hacking-related bills
@@ -58,9 +41,10 @@ namespace WhatTheHack
             {
                 yield return new FloatMenuOption("WTH_Menu_HackMechanoid".Translate(), () =>
                 {
-                    Job job = JobMaker.MakeJob(WTH_DefOf.WTH_HackMechanoidJob, clickedPawn, null, table);
-                    actingPawn.jobs.TryTakeOrderedJob(job);
-                }, MenuOptionPriority.Default);
+                    HealthCardUtility.CreateSurgeryBill(clickedPawn, WTH_DefOf.WTH_HackMechanoid,
+                        clickedPawn.RaceProps.body.AllParts.First(x =>
+                            WTH_DefOf.WTH_HackMechanoid.appliedOnFixedBodyParts.Contains(x.def)));
+                });
             }
 
             // --- SHUTDOWN and EMERGENCY SIGNAL: always available if not already queued ---
@@ -70,22 +54,11 @@ namespace WhatTheHack
                 {
                     yield return new FloatMenuOption(recipe.LabelCap, () =>
                     {
-                        Job job = JobMaker.MakeJob(WTH_DefOf.WTH_HackMechanoidJob, clickedPawn, table);
-                        job.bill = new Bill_Production(recipe);
-                        actingPawn.jobs.TryTakeOrderedJob(job);
-                    }, MenuOptionPriority.Default);
+                        HealthCardUtility.CreateSurgeryBill(clickedPawn, recipe,
+                            clickedPawn.RaceProps.body.AllParts.First(x =>
+                                recipe.appliedOnFixedBodyParts.Contains(x.def)));
+                    });
                 }
-            }
-
-            // --- Existing bills: show resume options ---
-            foreach (var bill in bills)
-            {
-                yield return new FloatMenuOption(bill.recipe.LabelCap, () =>
-                {
-                    Job job = JobMaker.MakeJob(WTH_DefOf.WTH_HackMechanoidJob, clickedPawn, null, table);
-                    job.bill = bill;
-                    actingPawn.jobs.TryTakeOrderedJob(job);
-                }, MenuOptionPriority.Default);
             }
         }
     }
